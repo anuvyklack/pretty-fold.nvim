@@ -224,23 +224,40 @@ local function remap_chunks(text, raw_chunks, fallback)
 	local raw_len = pos - 1
 	local last_hl = raw_len > 0 and raw_byte_hl[raw_len] or fallback
 
-	-- Walk `text` and assign hl from the raw map (clamped at raw_len).
+	-- Walk `text` character by character (using UTF-8 character boundaries)
+	-- and assign hl from the raw map (clamped at raw_len).
+	local char_starts = {}
+	for i = 1, #text do
+		local b = text:byte(i)
+		if b < 128 or b >= 192 then
+			table.insert(char_starts, i)
+		end
+	end
+	table.insert(char_starts, #text + 1)
+
 	local result = {}
-	local txt_len = #text
-	local ci = 1
-	while ci <= txt_len do
+	local k = 1
+	local num_chars = #char_starts - 1
+	while k <= num_chars do
+		local ci = char_starts[k]
 		local raw_idx = math.min(ci, raw_len)
 		local hl = (raw_len > 0 and raw_byte_hl[raw_idx]) or last_hl or fallback
-		local cj = ci + 1
-		while cj <= txt_len do
-			local nidx = math.min(cj, raw_len)
+
+		local next_k = k + 1
+		while next_k <= num_chars do
+			local nci = char_starts[next_k]
+			local nidx = math.min(nci, raw_len)
 			local nhl = (raw_len > 0 and raw_byte_hl[nidx]) or last_hl or fallback
 			if nhl ~= hl then
 				break
 			end
-			cj = cj + 1
+			next_k = next_k + 1
 		end
-		local seg = text:sub(ci, cj - 1)
+
+		local start_byte = char_starts[k]
+		local end_byte = char_starts[next_k] - 1
+		local seg = text:sub(start_byte, end_byte)
+
 		if seg ~= "" then
 			if #result > 0 and result[#result][2] == hl then
 				result[#result][1] = result[#result][1] .. seg
@@ -248,7 +265,8 @@ local function remap_chunks(text, raw_chunks, fallback)
 				table.insert(result, { seg, hl })
 			end
 		end
-		ci = cj
+
+		k = next_k
 	end
 
 	return result
@@ -300,5 +318,7 @@ function M.line_chunks(text, raw_line, bufnr, row, fallback_hl)
 
 	return remap_chunks(text, raw_chunks, fallback_hl)
 end
+
+M._remap_chunks = remap_chunks
 
 return M
