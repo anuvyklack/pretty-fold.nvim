@@ -9,6 +9,9 @@ describe("pretty-fold.markdown", function()
 
 	after_each(function()
 		start_stub:revert()
+		vim.g.markdown_folding = nil
+		vim.g.pretty_fold_opts = nil
+		package.loaded["pretty-fold"] = nil
 	end)
 
 	it("enables native treesitter folding", function()
@@ -43,6 +46,33 @@ describe("pretty-fold.markdown", function()
 		markdown.enable_folding(0)
 		vim.wait(1000)
 
+		assert.is_not.truthy(vim.treesitter.foldexpr(4):match("^>"))
+	end)
+
+	it("automatically overrides the legacy Markdown fold expression", function()
+		start_stub:revert()
+		package.loaded["pretty-fold"] = nil
+		vim.g.pretty_fold_opts = nil
+		vim.g.markdown_folding = 1
+		require("pretty-fold")
+		api.nvim_buf_set_lines(0, 0, -1, false, {
+			"## Section",
+			"",
+			"```python",
+			"# not a heading",
+			"print(1)",
+			"```",
+			"",
+			"### Nested section",
+			"body",
+		})
+		vim.bo.filetype = "markdown"
+
+		vim.api.nvim_exec_autocmds("FileType", { buffer = 0, modeline = false })
+		vim.wait(1000)
+
+		assert.are.equal("expr", vim.wo.foldmethod)
+		assert.are.equal("v:lua.vim.treesitter.foldexpr()", vim.wo.foldexpr)
 		assert.is_not.truthy(vim.treesitter.foldexpr(4):match("^>"))
 	end)
 end)

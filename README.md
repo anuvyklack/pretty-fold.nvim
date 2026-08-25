@@ -37,17 +37,9 @@ Default configuration is applied when `vim.g.pretty_fold_opts` is absent or `nil
 
 ## Markdown folding
 
-The legacy Markdown fold expression can mistake a `#` comment inside a fenced
-code block for a heading. Use Neovim 0.12's treesitter fold expression instead:
-
-```lua
-vim.api.nvim_create_autocmd('FileType', {
-  pattern = 'markdown',
-  callback = function(args)
-    require('pretty-fold.markdown').enable_folding(args.buf)
-  end,
-})
-```
+Markdown buffers automatically use Neovim 0.12's treesitter fold expression.
+This prevents a `#` comment inside a fenced code block from being interpreted
+as a heading.
 
 Remove `vim.g.markdown_folding = 1` if it is set in your configuration.
 

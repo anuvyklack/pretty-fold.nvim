@@ -2,6 +2,7 @@ local ffi = require("ffi")
 local wo = vim.wo
 local fn = vim.fn
 local api = vim.api
+local markdown = require("pretty-fold.markdown")
 
 ffi.cdef([[
   typedef struct window_S win_T;
@@ -304,6 +305,7 @@ end
 -- the ft sub-table supports any table-serialisable option.
 do
 	local g = type(vim.g.pretty_fold_opts) == "table" and vim.deepcopy(vim.g.pretty_fold_opts) or {}
+	local autocmd_group = api.nvim_create_augroup("PrettyFold", { clear = true })
 
 	-- Extract per-filetype config; the ft key is not a fold config key.
 	local ft_opts = type(g.ft) == "table" and g.ft or {}
@@ -325,11 +327,25 @@ do
 	end
 
 	-- Switch foldtext on every buffer/window enter.
-	vim.api.nvim_create_autocmd("BufWinEnter", {
+	api.nvim_create_autocmd("FileType", {
+		group = autocmd_group,
+		pattern = "markdown",
+		callback = function(args)
+			if not M.ft_ignore.markdown then
+				markdown.enable_folding(args.buf)
+			end
+		end,
+	})
+
+	api.nvim_create_autocmd("BufWinEnter", {
+		group = autocmd_group,
 		callback = function()
 			local filetype = vim.bo.filetype
 			if M.ft_ignore[filetype] then
 				return
+			end
+			if filetype == "markdown" then
+				markdown.enable_folding(0)
 			end
 			if M.foldtext[filetype] then
 				vim.wo.foldtext = string.format("v:lua.require('pretty-fold').foldtext.%s()", filetype)
